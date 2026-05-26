@@ -1,105 +1,99 @@
 import { useEffect, useState } from "react";
-import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { getPokemonDetails, getPokemonList } from "./lib/pokeapi";
+import { PokemonCardData } from "./types/pokemon";
+import { PokemonCard } from "./components/PokemonCard";
+import { FlatList, StyleSheet, Text, TextInput, View } from "react-native";
 
-interface Pokemon {
-   name: string;
-   image: string;
-   imageBack: string;
-   types: PokemonType[];
-}
 
-interface PokemonType {
-   type: {
-      name: string;
-      url: string;
-   };
-}
 
-const colorsByType = {
-   grass: "#78C850",
-   fire: "#F08030",
-   water: "#6890F0",
-   bug: "#A8B820",
-   normal: "#A8A878",
-   poison: "#A040A0",
-};
 
 export default function Index() {
-   const [pokemons, setpokemons] = useState<Pokemon[]>([]);
+   
+	const [search, setSearch] = useState("");
+	const [pokemons, setPokemons] = useState<PokemonCardData[]>([])
 
    useEffect(() => {
-      fetchpekmons();
-   }, []);
+		async function loadPokemons() {
+			const list = await getPokemonList();
 
-   async function fetchpekmons() {
-      try {
-         const response = await fetch("https://pokeapi.co/api/v2/pokemon?limit=20");
-         const data = await response.json();
+			const details = await Promise.all(
+				list.map(async (pokemon) => getPokemonDetails(pokemon.url))
+			);
 
-         // Fetch detailed info for each pokemon
-         const detailedPokemons = await Promise.all(
-            data.results.map(async (pokemon: any) => {
-               const res = await fetch(pokemon.url);
-               const details = await res.json();
-               return {
-                  name: pokemon.name,
-                  image: details.sprites.front_default,
-                  imageBack: details.sprites.back_default,
-                  types: details.types,
-               };
-            }),
-         );
+			setPokemons(details);
+		}
 
-         console.log(JSON.stringify(pokemons[0], null, 2));
+		loadPokemons();
+	}, []);
 
-         setpokemons(detailedPokemons);
-      } catch (error) {
-         console.log(error);
-      }
-   }
+	const filteredPokemons = pokemons.filter((pokemon) => {
+		const number = String(pokemon.id).padStart(3, "0");
+		const query = search.toLowerCase();
+
+		return (
+			pokemon.name.toLowerCase().includes(query) ||
+			number.includes(query)
+		)
+	});
 
    return (
-      <ScrollView
-         contentContainerStyle={{
-            gap: 16,
-            padding: 16,
-            borderRadius: 20,
-         }}
-      >
-         {pokemons.map((pokemon) => (
-            <View
-               key={pokemon.name}
-               style={{
-                  // @ts-ignore
-                  backgroundColor: colorsByType[pokemon.types[0].type.name] + 50,
-               }}
-            >
-               <Text style={styles.name}>{pokemon.name}</Text>
-               <Text style={styles.type}>{pokemon.types[0].type.name}</Text>
-               <View
-                  style={{
-                     flexDirection: "row",
-                  }}
-               >
-                  <Image source={{ uri: pokemon.image }} style={{ width: 150, height: 150 }} />
-                  <Image source={{ uri: pokemon.imageBack }} style={{ width: 150, height: 150 }} />
-               </View>
-            </View>
-         ))}
-      </ScrollView>
+      <View style={styles.screen}>
+         <View style={styles.panel}>
+            <Text style={styles.title}>Pokédex</Text>
+            <Text style={styles.subtitle}>Search for a Pokémon by name or using its National Pokédex number.</Text>
+				<TextInput
+					placeholder="Name or number"
+					style={styles.search}
+					value={search}
+					onChangeText={setSearch}
+				/>
+
+				<FlatList
+					data={filteredPokemons}
+					keyExtractor={(item) => item.name}
+					numColumns={2}
+					renderItem={({ item }) => <PokemonCard pokemon={item} />}
+					columnWrapperStyle={styles.row}
+					showsVerticalScrollIndicator={false}
+				/>
+         </View>
+      </View>
    );
 }
 
 const styles = StyleSheet.create({
-   name: {
-      fontSize: 28,
-      fontWeight: "bold",
-      textAlign: "center",
+   screen: {
+      flex: 1,
+      backgroundColor: "#DDEEEF",
+      padding: 16,
+      paddingTop: 32,
    },
-   type: {
-      fontSize: 20,
-      fontWeight: "bold",
-      color: "gray",
-      textAlign: "center",
+   panel: {
+      flex: 1,
+      backgroundColor: "#F8FEFF",
+      borderRadius: 24,
+      padding: 22,
+   },
+   title: {
+      fontSize: 32,
+      fontWeight: "800",
+      color: "#262750",
+   },
+   subtitle: {
+      fontSize: 13,
+      color: "#5F637D",
+      marginTop: 8,
+      marginBottom: 18,
+      lineHeight: 20,
+   },
+   search: {
+      height: 48,
+      backgroundColor: "#EEF6F7",
+      borderRadius: 10,
+      paddingHorizontal: 16,
+      marginBottom: 22,
+   },
+   row: {
+      justifyContent: "space-between",
    },
 });
